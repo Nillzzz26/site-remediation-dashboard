@@ -7,7 +7,7 @@
 <section class="card quality-card"><h2>Quality TPH — Initial vs Progress</h2><p class="desc">Diagram menunjukkan <b>komposisi kualitas TPH</b> berdasarkan status <b>TKA, TKB, dan TKC</b>. Diagram kiri menggunakan data <b>Initial TPH</b>, sedangkan diagram kanan menggunakan data <b>Progress TPH</b>.</p><div class="quality-charts"><div class="quality-panel"><h3>Initial TPH — Quality</h3><p class="quality-explain">Menampilkan jumlah grid yang memiliki <b>Initial TPH</b> dan masing-masing status kualitas awalnya.</p><div class="quality-chart"><canvas id="qualInitial"></canvas></div><div id="iq" class="list"></div></div><div class="quality-panel"><h3>Progress TPH — Quality</h3><p class="quality-explain">Menampilkan jumlah grid yang sudah memiliki data TPH pada tahap terakhir/progress dan status kualitasnya.</p><div class="quality-chart"><canvas id="qualProgress"></canvas></div><div id="pq" class="list"></div></div></div></section></div>
 <section class="card" style="margin-top:16px"><h2>Biostimulasi — Rekap & Material</h2><p class="desc">Jumlah Biostimulasi utama mengikuti angka resmi sheet <b>REKAP</b>. Rincian Urea, TSP, Dolomit, Kohe, dan Bulking Agent menunjukkan jumlah data yang terisi pada masing-masing field.</p><div id="biostats" class="bio-grid"></div><div class="chart" style="height:280px"><canvas id="mat"></canvas></div><div id="mt" class="note"></div></section>
 <div class="grid two" style="margin-top:16px"><section class="card"><h2>Progress Tahapan</h2><p class="desc">Persentase dibandingkan dengan Total Grid resmi pada REKAP.</p><div id="stages" class="list"></div></section><section class="card"><h2>Progress Biostimulasi &amp; Bioaugmentasi</h2><p class="desc">Persentase pelaksanaan Biostimulasi dan Bioaugmentasi dibandingkan dengan Total Grid.</p><div id="extra" class="list"></div></section></div>
-<section class="card" style="margin-top:16px"><h2>Parameter Initial TPC &amp; Soil</h2><p class="desc">Persentase data Initial TPC dan Initial pH/Suhu/Kelembaban dibandingkan dengan Total Grid.</p><div id="initialSoil" class="list"></div></section>
+<section class="card" style="margin-top:16px"><h2>Parameter Initial TPC &amp; Soil</h2><p class="desc">Persentase data Initial dan Monitoring (Date 1 = Monitoring 1, dst.) TPC serta pH/Suhu/Kelembaban dibandingkan dengan Total Grid.</p><div id="initialSoil" class="list"></div></section>
 <section class="card" style="margin-top:16px"><h2>Detail Data TPH & Quality</h2><p class="desc">Kolom T1, T2, dan T3 diambil langsung dari field monitoring T1/T2/T3 pada Data Master.</p><div class="tablewrap"><table><thead><tr><th>No</th><th>ID Grid</th><th>Subgrid</th><th>Initial TPH</th><th>Initial Quality</th><th>T1</th><th>T2</th><th>T3</th><th>Last TPH</th><th>Progress Quality</th><th>Urea</th><th>TSP</th><th>Dolomit</th><th>Kohe</th><th>Bulking Agent</th></tr></thead><tbody id="body"></tbody></table></div></section>
 <p class="note"><b>Catatan:</b> Total Sub Grid, Initial TPH, Biostimulasi, Bioaugmentasi, dan Initial TPC menggunakan angka resmi REKAP. Monitoring T1/T2/T3/Last TPH membaca field monitoring secara langsung.</p></div>
 <script>
@@ -91,7 +91,7 @@ function render(){
   const me=Object.entries(m.materials||{});chart("mat","bar",me.map(x=>x[0]),me.map(x=>x[1]));$("mt").innerHTML=(me.map(x=>`<b>${x[0]}</b>: ${fmt(x[1])}`).join(" • ")||"Tidak ada material")+(loc==="4C-69"&&window.__mat4c?` <span style="opacity:.6">[${window.__mat4c}]</span>`:"");
   const st=[["T1",c.t1],["T2",c.t2],["T3",c.t3],["Last TPH",c.last]];$("stages").innerHTML=st.map(x=>`<div class="r"><span>${x[0]}</span><div class="bar"><i style="width:${pct(x[1],n)}%"></i></div><b>${pct(x[1],n)}%</b></div>`).join("");
   $("extra").innerHTML=[["Biostimulasi",c.bio_any],["Bioaugmentasi",c.bioaugmentasi]].map(x=>`<div class="r"><span>${x[0]}</span><div class="bar"><i style="width:${pct(x[1],n)}%"></i></div><b>${x[1]}<br>${pct(x[1],n)}%</b></div>`).join("");
-  $("initialSoil").innerHTML=[["Initial TPC",c.tpc],["Initial PH/Suhu/Kelembaban",c.initialEnv]].map(x=>`<div class="r"><span>${x[0]}</span><div class="bar"><i style="width:${pct(x[1]||0,n)}%"></i></div><b>${x[1]===null?"—":x[1]}<br>${x[1]===null?"":pct(x[1],n)+"%"}</b></div>`).join("");
+  $("initialSoil").innerHTML=[["Initial TPC",c.tpc],...(c.tpcMon||[]).map(x=>["Monitoring TPC "+x.n,x.v]),["Initial PH/Suhu/Kelembaban",c.initialEnv],...(c.soilMon||[]).map(x=>["Monitoring PH/Suhu/Kelembaban "+x.n,x.v])].map(x=>`<div class="r"><span>${x[0]}</span><div class="bar"><i style="width:${pct(x[1]||0,n)}%"></i></div><b>${x[1]===null?"—":x[1]}<br>${x[1]===null?"":pct(x[1],n)+"%"}</b></div>`).join("");
   renderTable(rows);
   renderDronePhotos(loc);
 }
@@ -538,20 +538,39 @@ function count6D52C(raw,rows,m){
   const bioH=findCell(t=>t.startsWith("BIOAUGMENTASI"));
   if(bioH){const th=findCell(t=>/^TAHAP\s*(1|I)$/.test(t),bioH.r,bioH.r+4,bioH.c);if(th)tahapC=th.c}
   if(tahapC===null){const th=findCell(t=>/^TAHAP\s*(1|I)$/.test(t),0,11,(m.bulk||0)+1);if(th)tahapC=th.c}
-  const tpcC=21, envC=31; // Initial TPC = kolom V, pH Initial = kolom AF (sesuai sheet)
-  const out={initial:countCol(m.initial),last:countCol(lastC),bioaug:countCol(tahapC),tpc:countCol(tpcC),env:countCol(envC)};
+  // Blok parameter: header induk "TPC" / "pH" lalu sub-header "INITIAL", "Date 1", "Date 2", ...
+  const blockCols=names=>{
+    for(let r=0;r<head.length;r++)for(let c=0;c<(head[r]||[]).length;c++){
+      if(!names.includes(headerText(head[r][c])))continue;
+      for(let r2=r;r2<=Math.min(r+3,head.length-1);r2++){
+        if(headerText((head[r2]||[])[c])!=="INITIAL")continue;
+        const dates=[];for(let k=1;k<=9;k++){if(new RegExp("^DATE\\s*"+k+"$").test(headerText((head[r2]||[])[c+k])))dates.push(c+k);else break}
+        return {init:c,dates};
+      }
+    }
+    return null;
+  };
+  const tpcB=blockCols(["TPC"]),soilB=blockCols(["PH","SOIL"]);
+  const tpcC=tpcB?tpcB.init:21, envC=soilB?soilB.init:31; // cadangan: Initial TPC = kolom V, pH Initial = kolom AF
+  const out={initial:countCol(m.initial),last:countCol(lastC),bioaug:countCol(tahapC),tpc:countCol(tpcC),env:countCol(envC),
+    tpcMon:(tpcB?tpcB.dates:[]).map(countCol),soilMon:(soilB?soilB.dates:[]).map(countCol)};
   out.diag="baris data "+idx.length+" (baris sheet "+idx.map(x=>x+1).join(",")+(window.__drop6d52c&&window.__drop6d52c.length?"; diabaikan karena melebihi Total Grid REKAP: "+window.__drop6d52c.join(","):"")+") • Initial=kol "+colLetter(m.initial)+" ("+out.initial+") • Last TPH=kol "+colLetter(lastC)+" ("+out.last+") • Bioaugmentasi Tahap 1="+(tahapC===null?"TIDAK ditemukan":"kol "+colLetter(tahapC)+" ("+out.bioaug+")")+" • Initial TPC=kol V ("+out.tpc+") • pH Initial=kol AF ("+out.env+")";
   return out;
 }
 function buildMetaFromRecords(loc,rows,rekap,officialMonitoring,raw){
   const val=(label,fallback)=>rekap?.[label]?.[loc]??fallback;
+  // Monitoring TPC (Date 1..n) dan Soil/pH (Date 1..n): baris REKAP "TPC 1", "TPC 2", ..., "SOIL 1", "SOIL 2", ...
+  const monList=re=>Object.keys(rekap||{}).map(k=>{const mm=k.match(re);return mm?{n:+mm[1],v:rekap[k]?.[loc]??null}:null}).filter(Boolean).sort((a,b)=>a.n-b.n);
+  const tpcMon=monList(/^TPC\s*(\d+)$/),soilMon=monList(/^SOIL\s*(\d+)$/);
+  const mergeMon=(list,arr)=>{(arr||[]).forEach((cnt,i)=>{const n=i+1;let e=list.find(x=>x.n===n);if(!e){e={n,v:null};list.push(e)}if(e.v==null||cnt>e.v)e.v=cnt});list.sort((a,b)=>a.n-b.n)};
+  const monOut=l=>l.map(x=>({n:x.n,v:x.v??0}));
   const total=val("JUMLAH GRID",rows.length);
   let initial=val("INISIAL TPH",rows.filter(r=>r.initial!==null).length);
   const bio=val("BIOSTIMULASI",rows.filter(r=>[r.urea,r.tsp,r.dolomit,r.kohe,r.bulking].some(v=>v!==null)).length);
   let bioaug=val("BIOAUGMENTASI",0);
   let tpc=val("INISIAL TPC",0);
   let c6=null;
-  if(loc==="6D-52C"){c6=count6D52C(raw,rows,SHEET_MAP[loc]);window.__diag6d52c=c6.diag;if(c6.initial>0)initial=c6.initial;if(c6.bioaug>0)bioaug=c6.bioaug;if(c6.tpc>0)tpc=c6.tpc;}
+  if(loc==="6D-52C"){c6=count6D52C(raw,rows,SHEET_MAP[loc]);window.__diag6d52c=c6.diag;if(c6.initial>0)initial=c6.initial;if(c6.bioaug>0)bioaug=c6.bioaug;if(c6.tpc>0)tpc=c6.tpc;mergeMon(tpcMon,c6.tpcMon);mergeMon(soilMon,c6.soilMon);}
   // Cari baris REKAP untuk pH/Suhu/Kelembaban secara fleksibel (nama label boleh sedikit berbeda).
   const envKey=Object.keys(rekap||{}).filter(k=>/(^|[^A-Z])PH([^A-Z]|$)|SUHU|KELEMB|TEMP|MOIST|SOIL/.test(k)&&!/LAST|AKHIR|FINAL/.test(k)&&rekap[k]?.[loc]!=null).sort((a,b)=>((/INISIAL|INITIAL|AWAL/.test(b)?2:0)+(/PH/.test(b)&&/SUHU|KELEMB/.test(b)?1:0))-((/INISIAL|INITIAL|AWAL/.test(a)?2:0)+(/PH/.test(a)&&/SUHU|KELEMB/.test(a)?1:0)))[0];
   let initialEnv=envKey?rekap[envKey]?.[loc]??null:null;
@@ -619,6 +638,7 @@ function buildMetaFromRecords(loc,rows,rekap,officialMonitoring,raw){
         total,
         initial,
         initialEnv,
+        tpcMon:monOut(tpcMon),soilMon:monOut(soilMon),
         bio_any:bioAny,
         bioaugmentasi:bioaug,
         tpc,
@@ -656,7 +676,7 @@ function buildMetaFromRecords(loc,rows,rekap,officialMonitoring,raw){
     if(om&&TRUST_SHEET_TOTAL.includes(loc)) Object.assign(materialCounts,om.counts);
   }
   const iq={},pq={}; rows.forEach(r=>{const ik=String(r.iq||"").toUpperCase().match(/\bTK[ABC]\b/)?.[0];if(ik)iq[ik]=(iq[ik]||0)+1;const pk=String(r.pq||"").toUpperCase().match(/\bTK[ABC]\b/)?.[0];if(pk)pq[pk]=(pq[pk]||0)+1});
-  return {total,counts:{total,initial,initialEnv,bio_any:bio,bioaugmentasi:bioaug,tpc,t1:monitoring.t1,t2:monitoring.t2,t3:monitoring.t3,last:monitoring.last,bio_urea:materialCounts.urea??0,bio_tsp:materialCounts.tsp??0,bio_dolomit:materialCounts.dolomit??0,bio_kohe:materialCounts.kohe??0,bio_bulking_agent:materialCounts.bulking??0},iq,pq,materials};
+  return {total,counts:{total,initial,initialEnv,tpcMon:monOut(tpcMon),soilMon:monOut(soilMon),bio_any:bio,bioaugmentasi:bioaug,tpc,t1:monitoring.t1,t2:monitoring.t2,t3:monitoring.t3,last:monitoring.last,bio_urea:materialCounts.urea??0,bio_tsp:materialCounts.tsp??0,bio_dolomit:materialCounts.dolomit??0,bio_kohe:materialCounts.kohe??0,bio_bulking_agent:materialCounts.bulking??0},iq,pq,materials};
 }
 async function updateFromGoogle(silent=false){
   const selectedLoc=$("loc").value;
@@ -709,6 +729,7 @@ async function updateFromGoogle(silent=false){
         fresh.data[loc]=DB.data[loc];
         fresh.meta[loc]={...DB.meta[loc],materials:computeMaterials(DB.data[loc])};
         {const k=Object.keys(rekapData||{}).find(k=>/PH/.test(k)&&/SUHU|KELEMBABAN/.test(k));const v=k?rekapData[k]?.[loc]:null;if(v!=null)fresh.meta[loc].counts={...fresh.meta[loc].counts,initialEnv:v};}
+        {const mon=re=>Object.keys(rekapData||{}).map(k=>{const mm=k.match(re);return mm?{n:+mm[1],v:rekapData[k]?.[loc]??0}:null}).filter(Boolean).sort((a,b)=>a.n-b.n);fresh.meta[loc].counts={...fresh.meta[loc].counts,tpcMon:mon(/^TPC\s*(\d+)$/),soilMon:mon(/^SOIL\s*(\d+)$/)};}
         continue;
       }
       const rows=makeRecords(raw,loc);
@@ -733,7 +754,7 @@ async function updateFromGoogle(silent=false){
     $("loc").innerHTML=LOCS.map(x=>`<option>${x}</option>`).join("");
     if(LOCS.includes(selectedLoc)) $("loc").value=selectedLoc;
     render();
-    status.textContent=(fresh.warn6d||fresh.warnNew||"✅ Data Google Sheets berhasil diperbarui")+" • "+new Date().toLocaleString("id-ID")+" • v15";
+    status.textContent=(fresh.warn6d||fresh.warnNew||"✅ Data Google Sheets berhasil diperbarui")+" • "+new Date().toLocaleString("id-ID")+" • v16";
     // Muat foto setelah data dashboard sudah stabil. Jika browser meminta
     // izin jaringan/Drive dan pengguna menolak, data utama tetap utuh.
     fetchDronePhotos().then(photos=>{
