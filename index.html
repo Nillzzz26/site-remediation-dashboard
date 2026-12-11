@@ -887,6 +887,15 @@ function hasBiostim(r) {
 function hasMonitoring(r) {
   return r && [r.t1, r.t2, r.t3].some(v => v !== null && v !== undefined && norm(v) !== "");
 }
+function formatBioaug(r, compact = false) {
+  if (!r || (!r.bioaug && r.bioaugL == null && r.bioaugL2 == null)) return "";
+  const l1 = r.bioaugL, l2 = r.bioaugL2;
+  const prefix = compact ? "Bioaug" : "Bioaugmentasi";
+  if (l1 != null && l2 != null) return `${prefix}: ${fmtDec(l1, 2)} L (T1) · ${fmtDec(l2, 2)} L (T2)`;
+  if (l1 != null) return `${prefix}: ${fmtDec(l1, 2)} L`;
+  if (l2 != null) return `${prefix}: ${fmtDec(l2, 2)} L (T2)`;
+  return `${prefix} ✓`;
+}
 function rowScore(r) {
   if (!r) return 0;
   let sc = 0;
@@ -1385,7 +1394,10 @@ function renderKPIs() {
     {
       layer: "bioaug", c1: "#2563eb", c2: "#60a5fa", title: "Bioaugmentasi",
       big: `${fmtPct(pct(c.bioaugmentasi, n))}%`,
-      sub: `${fmtInt(c.bioaugmentasi)} dari ${fmtInt(n)} grid · REKAP resmi`,
+      sub: (() => {
+        const totL = rows.reduce((s, r) => s + (num(r.bioaugL) || 0) + (num(r.bioaugL2) || 0), 0);
+        return `${fmtInt(c.bioaugmentasi)} dari ${fmtInt(n)} grid · ${totL > 0 ? fmtInt(totL) + " L" : "REKAP resmi"}`;
+      })(),
       barPct: pct(c.bioaugmentasi, n)
     },
     {
@@ -1613,7 +1625,8 @@ function showMapTip(e, mg) {
       bioLine = `Urea ${fmt(r.urea)} kg · TSP ${fmt(r.tsp)} · Dolomit ${fmt(r.dolomit)} · Kohe ${fmt(r.kohe)} t · Bulk ${fmt(r.bulking)} m³`;
     }
     const ex = [];
-    if (r.bioaug) ex.push("Bioaug ✓");
+    const bioAugTxt = formatBioaug(r, true);
+    if (bioAugTxt) ex.push(bioAugTxt);
     if (r.tpc) ex.push("TPC ✓");
     if (r.ph != null || r.suhu != null || r.lembab != null) {
       const sp = [];
@@ -1726,8 +1739,8 @@ function renderInspector() {
       <div class="insp-cell"><span>Kohe (t)</span><b>${fmt(r.kohe)}</b></div>
       <div class="insp-cell"><span>Bulk (m³)</span><b>${fmt(r.bulking)}</b></div>
     </div>
-    ${(r.bioaug || r.tpc || r.soil || r.ph != null || r.suhu != null || r.lembab != null) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px">
-      ${r.bioaug ? '<span class="badge tkc" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe">Bioaugmentasi ✓</span>' : ''}
+    ${(r.bioaug || r.bioaugL != null || r.bioaugL2 != null || r.tpc || r.soil || r.ph != null || r.suhu != null || r.lembab != null) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px">
+      ${formatBioaug(r, false) ? `<span class="badge tkc" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe">${formatBioaug(r, false)}</span>` : ''}
       ${r.tpc ? '<span class="badge tkc" style="background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe">Initial TPC ✓</span>' : ''}
       ${(r.ph != null || r.suhu != null || r.lembab != null) ? `<span class="badge tkb" style="background:#fef3c7;color:#92400e;border-color:#fde68a">pH ${fmt(r.ph)} · Suhu ${fmt(r.suhu)} · RH ${fmt(r.lembab)}%</span>` : (r.soil ? '<span class="badge tkb">Soil ✓</span>' : '')}
     </div>` : ''}` : `<div class="insp-empty" style="margin-top:8px">Poligon ini ada pada Peta Kerja AFC, namun belum memiliki baris data TPH pada spreadsheet saat ini.</div>`;
@@ -2130,10 +2143,10 @@ function fetchRekap() {
 
 const SHEET_MAP = {
   "5C-18":{grid:3,sub:4,initial:5,iq:6,t1:7,t2:8,t3:9,last:11,pq:12,u:13,tsp:14,dol:15,kohe:16,bulk:17,noCol:2,bioaug:[19,20],tpc:[24,25],soil:[29,35,41]},
-  "5B-75":{grid:1,sub:2,initial:3,iq:4,t1:5,t2:6,t3:7,last:8,pq:9,u:10,tsp:11,dol:12,kohe:13,bulk:14,noCol:0,bioaug:[16,18,19],tpc:[22,23,24],soil:[33,39,45]},
+  "5B-75":{grid:1,sub:2,initial:3,iq:4,t1:5,t2:6,t3:7,last:8,pq:9,u:10,tsp:11,dol:12,kohe:13,bulk:14,noCol:0,bioaug:[16,18,19],bioaug2:20,tpc:[22,23,24],soil:[33,39,45]},
   "4C-69":{grid:1,sub:2,initial:3,iq:4,t1:5,t2:6,t3:7,last:9,pq:10,u:11,tsp:12,dol:13,kohe:14,bulk:15,noCol:0,bioaug:[23,24,25],tpc:[28],soil:[33,39,45]},
   "4D-52":{grid:1,sub:2,initial:3,iq:4,t1:5,t2:6,t3:7,last:8,pq:9,u:10,tsp:11,dol:12,kohe:13,bulk:14,noCol:0,bioaug:[18,19,20],tpc:[24,25],soil:[34,40,46]},
-  "6D-17":{grid:2,sub:3,initial:4,iq:5,t1:6,t2:7,t3:8,last:9,pq:10,u:11,tsp:12,dol:13,kohe:14,bulk:15,noCol:0,bioaug:[19,20,21],tpc:[25,26],soil:[35,41,47]},
+  "6D-17":{grid:2,sub:3,initial:4,iq:5,t1:6,t2:7,t3:8,last:9,pq:10,u:11,tsp:12,dol:13,kohe:14,bulk:15,noCol:0,bioaug:[19,20,21],bioaug2:22,tpc:[25,26],soil:[35,41,47]},
   "6D-52C":{grid:0,sub:1,initial:2,iq:3,t1:4,t2:5,t3:6,last:7,pq:8,u:9,tsp:10,dol:11,kohe:12,bulk:13,noCol:0,bioaug:[15,16,17],tpc:[21],soil:[31,37,43]}
 };
 
@@ -2202,7 +2215,7 @@ function detectSheetStructure(raw, loc) {
     iq: iq?.c ?? fallback.iq, t1: t1?.c ?? fallback.t1, t2: t2?.c ?? fallback.t2, t3: t3?.c ?? fallback.t3,
     last: last?.c ?? (prog ? prog.c - 1 : fallback.last), pq: prog?.c ?? fallback.pq, u: u?.c ?? fallback.u, tsp: tsp?.c ?? fallback.tsp,
     dol: dol?.c ?? fallback.dol, kohe: kohe?.c ?? fallback.kohe, bulk: bulk?.c ?? fallback.bulk,
-    noCol: fallback.noCol, bioaug: fallback.bioaug, tpc: fallback.tpc, soil: fallback.soil
+    noCol: fallback.noCol, bioaug: fallback.bioaug, bioaug2: fallback.bioaug2, tpc: fallback.tpc, soil: fallback.soil
   };
   const headerEnd = Math.max(sub?.r ?? 0, grid?.r ?? 0, iq?.r ?? 0, t1?.r ?? 0, t2?.r ?? 0, t3?.r ?? 0, last?.r ?? 0, prog?.r ?? 0, u?.r ?? 0, tsp?.r ?? 0, dol?.r ?? 0, kohe?.r ?? 0, bulk?.r ?? 0);
   if (loc === "4C-69" || loc === "6D-52C") {
@@ -2454,6 +2467,8 @@ function makeRecords(raw, loc) {
     seen.add(key);
 
     const hasBioAug = extra.bioaug.length ? extra.bioaug.some(c => isFilled(row[c])) : false;
+    const bioaugL = extra.bioaug.length ? num(row[extra.bioaug[0]]) : null;
+    const bioaugL2 = m.bioaug2 != null ? num(row[m.bioaug2]) : null;
     const hasTpc = extra.tpc.length ? extra.tpc.some(c => isFilled(row[c])) : false;
     const hasSoil = extra.soil.length ? extra.soil.some(c => isFilled(row[c])) : false;
     const phVal = extra.soil[0] != null && isFilled(row[extra.soil[0]]) ? row[extra.soil[0]] : null;
@@ -2468,7 +2483,9 @@ function makeRecords(raw, loc) {
       initial, iq: iqRaw || null, t1, t2, t3, last, pq: pqRaw || null,
       urea: num(row[m.u]), tsp: num(row[m.tsp]), dolomit: num(row[m.dol]),
       kohe: num(row[m.kohe]), bulking: num(row[m.bulk]),
-      bioaug: hasBioAug || null, tpc: hasTpc || null, soil: hasSoil || null,
+      bioaug: hasBioAug || bioaugL != null || bioaugL2 != null || null,
+      bioaugL, bioaugL2,
+      tpc: hasTpc || null, soil: hasSoil || null,
       ph: phVal, suhu: suhuVal, lembab: lembabVal,
       ...(loc === "6D-52C" ? { _ri: ri } : {})
     });
